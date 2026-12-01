@@ -33,6 +33,7 @@ Issues = "https://github.com/casareanderson/ephor/issues"
 
 [project.scripts]
 ephor = "ephor.cli:main"
+ephor-recovery = "ephor.recovery:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff>=0.5"]
@@ -41,7 +42,7 @@ dev = ["pytest>=7", "ruff>=0.5"]
 packages = ["ephor"]
 
 [tool.hatch.build.targets.sdist]
-include = ["ephor", "tests", "README.md", "LICENSE", "ephor.toml.example"]
+include = ["ephor", "tests", "README.md", "LICENSE", "ephor.toml.example", "docs/recovery.md"]
 
 [tool.pytest.ini_options]
 addopts = "-q"
