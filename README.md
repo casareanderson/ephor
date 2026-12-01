@@ -385,3 +385,7 @@ is needed.
 ## License
 
 AGPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Optional host recovery
+
+For an independent, opt-in LAN host wake utility, see [host recovery](docs/recovery.md). It is separate from Ephor's passive monitoring and requires a Linux/Python host; the ESP32 needs separate firmware.
