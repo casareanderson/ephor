@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import sys
 import time
 import urllib.request
@@ -244,29 +243,6 @@ class WebhookSink:
             print(f"ephor: webhook send failed: {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
 
 
-def block_ip(ip: str, reason: str = "") -> str:
-    """Opt-in enforcement: add an nftables drop rule for one address, with `reason` as an nft `comment` so
-    every rule on the firewall is self-explanatory. Returns what happened (never raises). Detect-only by
-    default — this only runs when `--block` is passed and nft + root are present."""
-    import shutil as _sh, subprocess as _sp
-    if not _sh.which("nft"):
-        return "nft not installed (not blocked)"
-    rule = ["nft", "add", "rule", "inet", "filter", "ephor-block", "ip", "saddr", ip, "drop"]
-    if reason:
-        # nft's comment statement takes a single bare token (spaces and colons are a syntax error), so sanitise.
-        comment = "ephor-" + re.sub(r"[^A-Za-z0-9_.-]+", "-", reason[:120]).strip(".-")
-        rule += ["comment", comment]
-    p = _sp.run(rule, capture_output=True, text=True, timeout=30)
-    if p.returncode == 0:
-        return "blocked (nftables)"
-    # table/chain may not exist yet — create them, then retry the rule once
-    _sp.run(["nft", "add", "table", "inet", "filter"], capture_output=True, timeout=30)
-    _sp.run(["nft", "add", "chain", "inet", "filter", "ephor-block", "{ type filter hook output priority 0 ; }"],
-            capture_output=True, text=True, timeout=30)
-    p = _sp.run(rule, capture_output=True, text=True, timeout=30)
-    return "blocked (nftables)" if p.returncode == 0 else f"block failed: {(p.stderr or '').strip()[-120:]}"
-
-
 def make_sinks(webhook: str = "", use_syslog: bool = False, fmt: str = "") -> list:
     sinks: list = [StdoutSink()]
     if webhook:
@@ -293,10 +269,6 @@ def run_loop(args) -> int:
     sinks = make_sinks(webhook, use_syslog, webhook_fmt)
 
     matcher = None if args.no_feeds else feeds.Matcher()
-    block_enabled = bool(getattr(args, "block", False))
-    if block_enabled and os.geteuid() != 0:
-        print("ephor: --block needs root; running detect-only", file=sys.stderr)
-        block_enabled = False
     db = store.connect()
     baseline = Baseline.load(db)
     alerted: set[tuple] = set()
@@ -315,10 +287,6 @@ def run_loop(args) -> int:
         alerted.add(key)
         if not ip:
             store.record_alert(db, agent, dest, ip, reason, detail[:200], now)
-        if block_enabled and reason == KNOWN_BAD and ip:
-            why = (f"{feed}:{indicator}" if feed else reason).strip()
-            print(f"ephor: {block_ip(ip, agent + ' ' + why)}: {ip} ({agent} · {why})", flush=True)
-            store.record_block(db, agent, dest, ip, reason, feed, indicator, cmd, now)
         alert = Alert(ts=now, host=host, container=container, agent=agent, client=client,
                       crawler=is_crawler(client), dest=dest, ip=ip, port=port, bytes_recv=bytes_recv,
                       reason=reason, category=dest_category(dest), indicator=indicator, feed=feed, via=via,

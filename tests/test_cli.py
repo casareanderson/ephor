@@ -53,3 +53,14 @@ def test_agent_detail_json(capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["agent"] == "scraper"
     assert data["destinations"][0]["dest"] == "cdn.example"
+
+
+def test_watch_rejects_old_firewall_flag(capsys):
+    import pytest
+
+    from ephor.cli import main
+
+    with pytest.raises(SystemExit) as err:
+        main(["watch", "--loop", "--block"])
+    assert err.value.code == 2
+    assert "unrecognized arguments: --block" in capsys.readouterr().err

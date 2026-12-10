@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Watch reports known-bad connections and pipe-to-shell events without editing firewall rules or signalling monitored processes. Remove `--block` from old service commands before upgrading. The old `block_pipe_to_shell` setting is ignored and historical `ephor blocks` records remain readable.
+
 ## 0.3.0 (2026-10-12)
 
 Supply chain: what agents run, install and look up.

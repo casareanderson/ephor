@@ -46,23 +46,14 @@ ephor watch --loop --webhook "https://siem.example.com/hooks/ephor"
 
 The default body is the full alert JSON (`ts, host, agent, client, dest, ip, port, bytes_recv, reason, cmd, …`).
 
-## 5. Opt-in enforcement: block known-bad destinations
-
-```bash
-# needs root and nft; adds an inet filter ephor-block drop rule per bad address
-ephor watch --loop --block
-```
-
-Off by default on purpose — ephor is detect-only, and this is the one flag that makes it *act*.
-
-## 6. Catch every connection (and DNS name) with eBPF
+## 5. Catch every connection (and DNS name) with eBPF
 
 ```bash
 ephor probe --check          # can it run here?
 ephor watch --loop --ebpf    # every exec, DNS lookup and connection as it happens
 ```
 
-## 7. No eBPF? A local DNS forwarder ties names to processes
+## 6. No eBPF? A local DNS forwarder ties names to processes
 
 ```bash
 ephor dns-proxy --listen 127.0.0.1:5353 --webhook "https://discord.com/api/webhooks/…"
@@ -70,21 +61,21 @@ ephor dns-proxy --listen 127.0.0.1:5353 --webhook "https://discord.com/api/webho
 ephor dns --flagged          # names that a check flagged
 ```
 
-## 8. Manage the learned baseline
+## 7. Manage the learned baseline
 
 ```bash
 ephor baseline export        # dump (agent, dest, port) of everything seen
 ephor baseline reset         # clear history so the box re-learns from scratch
 ```
 
-## 9. Query the history directly
+## 8. Query the history directly
 
 ```bash
 ephor query --schema
 ephor query "SELECT agent, dest, port, bytes_recv FROM conns WHERE bad=1 ORDER BY last_seen DESC"
 ```
 
-## 10. Run as a systemd service
+## 9. Run as a systemd service
 
 ```ini
 [Unit]

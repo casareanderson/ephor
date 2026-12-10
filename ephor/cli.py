@@ -349,7 +349,7 @@ def cmd_blocks(args) -> int:
         print(json.dumps(rows, indent=1))
         return EXIT_OK
     if not rows:
-        print("nothing blocked yet — run 'ephor watch --loop --block'")
+        print("no historical block records")
         return EXIT_OK
     print(f"{'WHEN':<10} {'AGENT':<18} {'DEST':<30} {'REASON':<16} {'FEED':<12}")
     for r in rows:
@@ -401,9 +401,6 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--webhook", help="POST alerts to a Discord/Slack/generic JSON/Loki webhook URL")
     w.add_argument("--webhook-format", choices=["json", "loki", "discord", "slack"],
                    help="force the webhook body format (default: sniffed from the URL)")
-    w.add_argument("--block", action="store_true",
-                   help="opt-in enforcement: add an nftables drop rule for each known-bad destination "
-                        "(needs root and nft; off by default — ephor is detect-only)")
     w.add_argument("--syslog", action="store_true", help="also emit alerts to syslog")
     w.add_argument("--json", action="store_true")
     w.add_argument("--ebpf", action="store_true",
@@ -482,7 +479,7 @@ def build_parser() -> argparse.ArgumentParser:
     dp.add_argument("--syslog", action="store_true")
     dp.set_defaults(func=cmd_dnsproxy)
 
-    bl = sub.add_parser("blocks", help="what --block has enforced, with the reason for each")
+    bl = sub.add_parser("blocks", help="show historical enforcement records from older versions")
     bl.add_argument("--limit", type=int, default=100, metavar="N")
     bl.add_argument("--json", action="store_true")
     bl.set_defaults(func=cmd_blocks)
