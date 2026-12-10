@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI: fix the five ruff errors that have failed the lint step on `main` since the LAN recovery merge (#12). No behaviour change.
+
 ## 0.3.0 (2026-10-12)
 
 Supply chain: what agents run, install and look up.
