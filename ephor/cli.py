@@ -372,7 +372,9 @@ def cmd_baseline(args) -> int:
         return EXIT_OK
     # reset
     if not args.json and input("Clear the learned baseline (all connection history)? type YES: ") != "YES":
-        print("not reset."); db.close(); return 1
+        print("not reset.")
+        db.close()
+        return 1
     store.baseline_reset(db)
     db.close()
     print("baseline cleared — ephor will re-learn from the next samples.")
