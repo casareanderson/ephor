@@ -248,7 +248,8 @@ def block_ip(ip: str, reason: str = "") -> str:
     """Opt-in enforcement: add an nftables drop rule for one address, with `reason` as an nft `comment` so
     every rule on the firewall is self-explanatory. Returns what happened (never raises). Detect-only by
     default — this only runs when `--block` is passed and nft + root are present."""
-    import shutil as _sh, subprocess as _sp
+    import shutil as _sh
+    import subprocess as _sp
     if not _sh.which("nft"):
         return "nft not installed (not blocked)"
     rule = ["nft", "add", "rule", "inet", "filter", "ephor-block", "ip", "saddr", ip, "drop"]
@@ -371,7 +372,8 @@ def run_loop(args) -> int:
                 continue
             with db:
                 for c in collect.attribute(s):
-                    on_conn(c.agent, c.via, c.container, c.rip, c.rport, c.bytes_recv, client_binary(c.exe, c.cmd), c.cmd)
+                    on_conn(c.agent, c.via, c.container, c.rip, c.rport, c.bytes_recv,
+                            client_binary(c.exe, c.cmd), c.cmd)
                 if extra:
                     extra.handle_events(db, now, emit, on_conn)
                     if extra.inventory_due():
