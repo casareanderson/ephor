@@ -109,34 +109,34 @@ def sudo_nopasswd(user: str) -> str:
 
 
 def readable_secrets(pid: int, paths: list[str]) -> list[str]:
-    """Of the configured secret paths, which can the process's user actually read (effective uid check)."""
+    """Estimate access from the target's filesystem IDs and the file's Unix mode.
+
+    This metadata-only check does not model ACLs, directory traversal, or namespaces.
+    """
+    status = _status(pid)
+    try:
+        uid = int(status["Uid"].split()[3])
+        groups = {int(gid) for gid in status.get("Groups", "").split()}
+        if status.get("Gid"):
+            groups.add(int(status["Gid"].split()[3]))
+    except (KeyError, ValueError, IndexError):
+        return []
+
     hits = []
-    st = _status(pid)
-    try:
-        uid = int(st.get("Uid", "").split()[0])
-    except (ValueError, IndexError):
-        return hits
-    is_root = (uid == 0)
-    for p in paths:
-        if not os.path.exists(p):
+    for path in paths:
+        try:
+            info = os.stat(path)
+        except OSError:
             continue
-        if is_root:
-            hits.append(p)
-            continue
-        # non-root: approximate with an access check from our own context only if we share the uid
-        if os.geteuid() == uid and os.access(p, os.R_OK):
-            hits.append(p)
-        elif _world_or_group_readable(p):
-            hits.append(p)
+        if uid == info.st_uid:
+            read_bit = 0o400
+        elif info.st_gid in groups:
+            read_bit = 0o040
+        else:
+            read_bit = 0o004
+        if uid == 0 or info.st_mode & read_bit:
+            hits.append(path)
     return hits
-
-
-def _world_or_group_readable(path: str) -> bool:
-    try:
-        mode = os.stat(path).st_mode
-        return bool(mode & 0o044)
-    except OSError:
-        return False
 
 
 def snapshot(pid: int, user: str, secret_paths: list[str]) -> dict:

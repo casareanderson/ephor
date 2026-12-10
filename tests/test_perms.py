@@ -55,3 +55,26 @@ def _parse(text):
             k, v = line.split(":", 1)
             out[k.strip()] = v.strip()
     return out
+
+
+def test_readable_secrets_uses_target_credentials(monkeypatch):
+    from types import SimpleNamespace
+
+    status = {"Uid": "0 7 7 1001", "Gid": "0 7 7 1002", "Groups": "1003"}
+    monkeypatch.setattr(perms, "_status", lambda pid: status)
+    files = {
+        "owned": (1001, 2000, 0o600),
+        "owner-denied": (1001, 1002, 0o044),
+        "primary": (2000, 1002, 0o040),
+        "supplementary": (2000, 1003, 0o040),
+        "group-denied": (2000, 1003, 0o004),
+        "unrelated": (2000, 2000, 0o040),
+        "public": (2000, 2000, 0o004),
+    }
+
+    def metadata(path):
+        uid, gid, mode = files[path]
+        return SimpleNamespace(st_uid=uid, st_gid=gid, st_mode=mode)
+
+    monkeypatch.setattr(perms, "os", SimpleNamespace(stat=metadata))
+    assert perms.readable_secrets(1, list(files)) == ["owned", "primary", "supplementary", "public"]

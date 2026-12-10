@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Permission snapshots now check the monitored process’s filesystem IDs and supplementary groups when estimating secret-file access. This includes mode 0600 files owned by the agent.
+
 ## 0.3.0 (2026-10-12)
 
 Supply chain: what agents run, install and look up.
