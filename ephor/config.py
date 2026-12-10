@@ -56,11 +56,6 @@ def secret_paths() -> list[str]:
     return [os.path.expanduser(p) for p in (CONF.get("secret_paths") or [])]
 
 
-def block_pipe_to_shell() -> bool:
-    """Whether `curl … | sh` is killed as well as alerted. On by default."""
-    return bool(CONF.get("block_pipe_to_shell", True))
-
-
 def quarantine_dir() -> str:
     """Where pipe-to-shell payloads are written for inspection. Default: <data_dir>/quarantine."""
     d = CONF.get("quarantine_dir")
