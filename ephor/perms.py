@@ -7,7 +7,7 @@ the process, no guessing:
   identity      uid/gid and supplementary groups it runs as (root? docker? sudo group?)
   capabilities  the effective Linux capabilities in CapEff (CAP_NET_ADMIN, CAP_SYS_ADMIN, ... decoded by name)
   sudo          whether `sudo -ln` shows passwordless escalation for the owning user (best-effort)
-  secrets       which of the configured secret paths the process's user can actually read
+  secrets       which of the configured secret paths the process's uid/groups can actually read
 
 This is a read-only snapshot of privilege, not a guarantee of intent. It's meant to make "this scraper runs as
 root and can read /run/secrets" visible *before* something goes wrong.
@@ -108,35 +108,80 @@ def sudo_nopasswd(user: str) -> str:
     return "limited"
 
 
-def readable_secrets(pid: int, paths: list[str]) -> list[str]:
-    """Of the configured secret paths, which can the process's user actually read (effective uid check)."""
-    hits = []
-    st = _status(pid)
+def _ids(st: dict) -> tuple[int, set[int]] | None:
+    """The uid and gids the kernel checks file access against (fsuid/fsgid, falling back to effective, then real)."""
+    def pick(field: str) -> int | None:
+        parts = st.get(field, "").split()
+        for i in (3, 1, 0):
+            if len(parts) > i:
+                try:
+                    return int(parts[i])
+                except ValueError:
+                    return None
+        return None
+    uid = pick("Uid")
+    if uid is None:
+        return None
+    gids = {int(g) for g in st.get("Groups", "").split() if g.isdigit()}
+    gid = pick("Gid")
+    if gid is not None:
+        gids.add(gid)
+    return uid, gids
+
+
+_stat = os.stat  # indirection so tests can describe a file tree without chown
+
+
+def _allowed(st: os.stat_result, uid: int, gids: set[int], want: int) -> bool:
+    """Classic owner/group/other check, as the kernel does it: only the first matching class counts."""
+    if st.st_uid == uid:
+        bits = (st.st_mode >> 6) & 7
+    elif st.st_gid in gids:
+        bits = (st.st_mode >> 3) & 7
+    else:
+        bits = st.st_mode & 7
+    return bits & want == want
+
+
+def can_access(path: str, uid: int, gids: set[int], want: int = os.R_OK) -> bool:
+    """Could this uid/gid set open `path` for `want`? Needs search (x) on every parent directory, then the mode bits
+    of the file itself. Root is always yes. ACLs and LSMs (SELinux/AppArmor) are not modelled."""
+    if uid == 0:
+        return True
+    real = os.path.realpath(path)
     try:
-        uid = int(st.get("Uid", "").split()[0])
-    except (ValueError, IndexError):
+        d = os.path.dirname(real)
+        while True:
+            if not _allowed(_stat(d), uid, gids, os.X_OK):
+                return False
+            parent = os.path.dirname(d)
+            if parent == d:
+                break
+            d = parent
+        return _allowed(_stat(real), uid, gids, want)
+    except OSError:
+        return False
+
+
+def readable_secrets(pid: int, paths: list[str]) -> list[str]:
+    """Of the configured secret paths, which can the process's user actually read.
+
+    Checked against the process's own uid and groups (from /proc/<pid>/status), not ephor's: ephor normally runs as
+    root, so asking "can *I* read it" would say yes to everything, and asking only "is it group/world readable" would
+    miss the agent's own 0600 files (its ~/.ssh/id_ed25519) — the ones that matter most."""
+    hits = []
+    ids = _ids(_status(pid))
+    if ids is None:
         return hits
-    is_root = (uid == 0)
+    uid, gids = ids
+    # CAP_DAC_OVERRIDE / CAP_DAC_READ_SEARCH bypass read permission checks entirely.
+    bypass = uid == 0 or bool({"dac_override", "dac_read_search"} & set(capabilities(pid)))
     for p in paths:
         if not os.path.exists(p):
             continue
-        if is_root:
-            hits.append(p)
-            continue
-        # non-root: approximate with an access check from our own context only if we share the uid
-        if os.geteuid() == uid and os.access(p, os.R_OK):
-            hits.append(p)
-        elif _world_or_group_readable(p):
+        if bypass or can_access(p, uid, gids, os.R_OK):
             hits.append(p)
     return hits
-
-
-def _world_or_group_readable(path: str) -> bool:
-    try:
-        mode = os.stat(path).st_mode
-        return bool(mode & 0o044)
-    except OSError:
-        return False
 
 
 def snapshot(pid: int, user: str, secret_paths: list[str]) -> dict:
